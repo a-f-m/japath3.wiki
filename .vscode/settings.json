@@ -1,0 +1,12 @@
+{
+    "spellright.language": [
+        "en"
+    ],
+    "spellright.documentTypes": [
+        "markdown",
+        "latex",
+        "plaintext"
+    ],
+    "spellright.addToSystemDictionary": true,
+    "workbench.preferredDarkColorTheme": "Default Light+"
+}
