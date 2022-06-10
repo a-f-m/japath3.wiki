@@ -477,7 +477,7 @@ The effect is nearly the same as above except that now there are two different p
 # Playground
 
 <!-- https://github.com/a-f-m/japath3/raw/main/japath3-playground.zip -->
-Download `japath3-playground.zip`
+Download `https://github.com/a-f-m/japath3/raw/main/japath3-playground.zip`
 and unzip to directory (called ***D*** in the following). Go to directory ***D***.
  
  ```
