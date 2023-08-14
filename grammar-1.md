@@ -8,23 +8,24 @@ simpleExpr =
     assignment
 assignment = (path / String) ':' simpleExpr
 path =  
-    (argNumber / stepExpr) (('.') stepExpr)* 
+    stepExpr (('.') stepExpr)* 
 stepExpr = 
     step  subscript* filter? binding? subExpr? 
 step = 
-    self / wild / selector / union / comparison / boolExpr / 
+    nil / self / wild / selector / union / comparison / boolExpr / 
     filter / cond / optional / 
-    type / text / var /
+    type / text / var / argNumber / 
     exprDef / scriptDef / message /
     exprAppl / create / struct / array /
     funcCall /
     property 
-self = ('_'!Identifier / 'self') 
+nil = 'nil'
+self = ('_' / 'self')
 wild = 
-    '**' / 
+    '**' ('^')? / 
     '*' 
 selector = 
-    '&' / 'selector' / /* deprecated : */ '§' 
+    '&' / 'selector'
 union = 
     'union' '(' args ')' 
 array = 
@@ -33,7 +34,7 @@ comparison = ('eq'/'neq'/'lt'/'gt'/'le'/'ge'/'match') '(' simpleExpr ')'
 /* 'assert' used in schema context, same semantics as 'and' */
 boolExpr = 
     ('and'/'assert'/'or'/'xor'/'not') '(' args ')' /
-    ('true' /'false') /
+    ('true' /'false')
     'imply' '(' simpleExpr ',' simpleExpr ')' /
     'every' '(' path ',' simpleExpr ')' /
     'some' '(' path ',' simpleExpr ')' 
@@ -43,23 +44,29 @@ optional = ('optional'/'opt') '(' path ')'
 type = 'type' '(' ('String' / 'Number' / 'Boolean' / 'Any') ')' 
 text = 'text' '(' ')' 
 var = '$'  Identifier?  
-exprDef = 'def'  '(' Identifier ',' simpleExpr ')' 
+exprDef = 'def'  '(' Identifier ('(' parameters? ')')? ',' simpleExpr ')' 
+parameters = 
+    parameter (',' parameter)* 
+parameter = Identifier (':'  simpleExpr)?
 scriptDef = 'def-script'  '(' MultilineString ')' 
 message = 'message'  '(' simpleExpr ')' 
 argNumber = '#' index
-exprAppl = Identifier '(' args? ')' 
+exprAppl = !'asProperty' Identifier '(' args? ')' 
+
 subExpr = '{' args '}' 
-create = 'new' 
+create = 'new'
 struct = '{' structArgs? '}' 
 funcCall =
     ('js'/'javascript') '::' Identifier '(' args? ')' /
     'j''ava'? '::' Identifier '::' Identifier '(' args? ')' /
     '::' Identifier ('(' args? ')')? 
 property = 
-    Identifier / QIdentifier
+    'asProperty' '(' path ')' /
+    Identifier / QIdentifier) 
 subscript = 
     '[' '#' index ('..' index?)? ']' /
-    '[' index ']'  
+    '[' index ']' /
+    '[' '>' ']'  
 binding = '$'  Identifier  
 args = 
     simpleExpr (',' simpleExpr)* 
@@ -73,13 +80,17 @@ frac          = "." digit+
 int           = "0" / (digit1_9 digit*)
 digit1_9      = [1-9]
 digit  = [0-9]
-/**/
+
 String = SingleQuoteString / MultilineString / DoubleQuoteString 
 SingleQuoteString = "'" ('\\\''/[^'])* "'"  
+DoubleQuoteString = "\"" ('\\"'/[^\"])* "\""  
 MultilineString = 
     '"""' (!'"""'.)* '"""'  
-DoubleQuoteString = "\"" ('\\"'/[^\"])* "\""  
-Identifier = ([a-zA-Z_] [a-zA-Z0-9_]*) 
+Identifier = ([a-zA-Z ] [a-zA-Z0-9 ]*) 
+Keyword = 
+    'selector' / 'filter' / 'and' / 'assert' / 'or' / 'xor' / 'not' / 'true' / 'false' / 'cond' / 'imply' / 
+    'optional' / 'opt' / 'every' / 'union' / 'eq' / 'neq' / 'lt' / 'gt' / 'le' / 'ge' / 'call' / 'type' / 
+    'self' / 'def' / 'def-script' / 'new' / 'java' / 'j' / 'js' / 'match' / 'null' / 'error' / 'message' / 'property'
 QIdentifier = 
     '`' ('\\`'/[^`])+ '`'  
 ```
