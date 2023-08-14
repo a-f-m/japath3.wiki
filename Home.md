@@ -15,7 +15,7 @@
   - [Construction](#construction)
   - [Transformation](#transformation)
   - [Sequence Transformation](#sequence-transformation)
-- [Modification (experimental)](#modification-experimental)
+- [Modification](#modification)
 - [Playground](#playground)
 - [Cli](#cli)
 - [Service](#service)
@@ -39,6 +39,8 @@
     - [[8]](#8)
     - [[9]](#9)
     - [[10]](#10)
+    - [[11]](#11)
+    - [[12]](#12)
 
 ---
 
@@ -125,6 +127,7 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | `self` (or `_` ) | current node | `pers.name.self` | "Miller" |
 | **merge** |
 | `**` | all descendants including current node | `_.**` | {"pers":{"name":"Miller", ...}, ... }, ..., "dylan" |
+| | ... in bottom up order (`**^`) | `_.**^` | "Miller", 17, 12205, ... |
 | `union` | union of selections | `union( pers.*, favs.* )` | true, 12205, "Miller", 17, "coen-brothers", "dylan" |
 | **comparison** |
 | `eq` | equality | `pers.name.eq('Miller')` | true |
@@ -165,12 +168,13 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | **control** |
 | `{...}` | sub-expression | `self{ pers.name $_ }.favs[1]` | "dylan"<br>vars:[{"name":"Miller"}] |
 | **re-use** |
-| `def` | user-defined (parametric) expression *([[6]](#6)) for XOR)* | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
+| `def` | user-defined (parametric) expression *[[6]](#6), [[7]](#7)* with parameter numbers | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
+|  | with parameter names | `def(either(first, second),`<br>&nbsp;&nbsp;&nbsp;`and(or($first, $second),`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`not(and($first, $second))) )` |  |
 |  | expression application | `def(either,...)`<br>&nbsp;`.pers.either( age.lt(18), driverLic )` | false |
 | **construction** |
 | `new` | creation of a new node | `new $x` |  |
-| `:` | assignment | `new $age : 99` | 99<br>vars:[{"age": 99}] |
-| `{...}` | *struct* creation *([[9]](#9))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
+| `:` | assignment *(`<lhs> : <rhs>`)* | `new $age : 99` | 99<br>vars:[{"age": 99}] |
+| `{...}` | *struct* creation *([[8]](#8), [[11]](#11))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
 | `[...]` | array creation *(...)* | `{num: [99, 100]}` | {"num": [99, 100]} |
 | **directives & functions** |
 | `::`\<directive>(`(...)`)? | directive | `pers{::complete}` | |
@@ -209,7 +213,7 @@ pers.assert(
 )
 ```
 
-evaluates to `false` and yields the following violation message in constraints mode [[7]](#7) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
+evaluates to `false` and yields the following violation message in constraints mode [[9]](#9) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
 
 ```
 {
@@ -332,9 +336,9 @@ weak dependencies
 # Construction & Transformation
 
 ## Construction 
-[[8]](#8)
+[[10]](#10)
 
-The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[9]](#9)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
+The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[11]](#11)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
 
 ```java
 new $x : {
@@ -386,12 +390,12 @@ Because sequences naturally correspond to arrays in json context, one can easily
 ```java
 new $y : {
     "favorites": [ 
-        favs.*. {"top": &, "fav" : self}
+        favs.*. { "top": &, "fav" : self }
     ]
 }
 ```
 
-iterates over `favs` and constructs the *struct* items with the input array item itself (`self` or `_`) and its selector (`&` or `selector`). Note the overloading of `{}` [[9]](#9)).
+iterates over `favs` and constructs the *struct* items with the input array item itself (`self` or `_`) and its selector (`&` or `selector`).
 
 
 Result:
@@ -429,13 +433,13 @@ union(
 
 -->
 
-# Modification (experimental)
+# Modification
 
-Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[10]](#10).
+Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[12]](#12).
 
 Modifications are assignment expressions over the input structure where the properties and subscripts (*selectors*) within the *lhs* (*left hand side*) of the assignment are created on demand if they do not exist. The *rhs* (*right hand side*) can be arbitrary expressions. Let the input structure be the running example.
 
-For instance, only modification (no extension) is done with the following sub-expression [[9]](#9) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
+For instance, only modification (no extension) is done with the following sub-expression [[11]](#11) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
 
 ```java
 _{::modifiable, pers.age : 18, favs[0]: "tarantino"}
@@ -802,17 +806,23 @@ Attention! does not denote the evaluation order, e. g. after filter-apply; mostl
 Attention in case of non-property selectors of the *context node*.
 
 ### [6]
-Recursion is not allowed. Note that parameters within the definition are substituted by the parameter expressions of the call before evaluation.
+Note that parameters within the definition are substituted by the parameter expressions of the call before evaluation. Parameter numbers (`#i`) are recommended for short expressions where the meaning of the parameter is obvious. Both ways are justified and can be used together. For instance, if the context fully determines the parameter semantics like in `{name: #0, age: #1, driverLicense: #2, ...}` then it would be verbose to write `{name: $name, age: $age, driverLicense: $driverLicense, ...}`.
 
-### [7] 
-In constraint mode one can use keyword `assert` instead of `and`. Semantics are equivalent, apart from annotation handling for violation text output. 
+### [7]
+If expressions change often, e.g. by introducing another parameter, renumbering is error prone and named parameters should be used. Internally, def's with named parameter lists `def( f(... pi ...), ... $pi ... )` are transformed to `def( f, ... #i ... )`. So take care if both forms are mixed in one def.
 
 ### [8]
-For now construction/transformation is not supported for xml/html.
+If the evaluation of the `rhs` expression has no result then nothing is constructed. E.g., if the input is `{a: 1}` and the construction is `{x: a, y: b}` then the result is `{x: 1}`.
 
-### [9]
-Attention: {...} is overloaded with *sub-expressions* (grammatically comparable with overloading of `{...}` in java for array initialization and blocks). A *sub-expressions* follows a step immediately whereas a *struct* is itself a step (see [grammar](grammar-1)).
+### [9] 
+In constraint mode one can use keyword `assert` instead of `and`. Semantics are equivalent, apart from annotation handling for violation text output. 
 
 ### [10]
+For now construction/transformation is not supported for xml/html.
+
+### [11]
+Attention: {...} is overloaded with *sub-expressions* (grammatically comparable with overloading of `{...}` in java for array initialization and blocks). A *sub-expressions* follows a step immediately whereas a *struct* is itself a step (see [grammar](grammar-1)).
+
+### [12]
 It has to be done carefully, because of the side effects the results depend on evaluation order. Semantically, a modifiable node is equivalent to a created one (see section construction).
 

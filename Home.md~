@@ -19,6 +19,12 @@
 - [Playground](#playground)
 - [Cli](#cli)
 - [Service](#service)
+- [Programmatic Usage](#programmatic-usage)
+  - [Wrapping Up](#wrapping-up)
+  - [Evaluation](#evaluation)
+    - [Single Selection](#single-selection)
+    - [Multiple Selection](#multiple-selection)
+  - [Modules](#modules)
 - [Appendix](#appendix)
   - [(a)](#a)
   - [(b)](#b)
@@ -33,6 +39,7 @@
     - [[8]](#8)
     - [[9]](#9)
     - [[10]](#10)
+    - [[11]](#11)
 
 ---
 
@@ -60,9 +67,9 @@ With respect to json it tries to overcome the restricted expressiveness of *JSON
 
 <!-- **Most of the examples below are contained in the online [playground](http://207.154.243.28/apath-service/home/index.html). You also can use it [locally](#playground) !** -->
 
-**Most of the examples below are contained in the [playground)](#playground) !**
+**Most of the examples below are contained in the [playground](#playground)**.
 
-To some extent *apath* can be seen as a *swiss knife* for processing hierarchical structures. Therefore simple selections as well as complex, modular, and re-usable multi-line expressions can be defined. Together with external functions (e.g., Java or JavaScript (soon)) the language is *Turing-complete* [[1]](#1). 
+To some extent *apath* can be seen as a *swiss knife* for processing hierarchical structures. Therefore simple selections as well as complex, modular, and re-usable multi-line expressions can be defined. Together with external functions (e.g., Java or JavaScript) the language is *Turing-complete* [[1]](#1). 
 
 
 # Syntax & Semantics
@@ -159,12 +166,13 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | **control** |
 | `{...}` | sub-expression | `self{ pers.name $_ }.favs[1]` | "dylan"<br>vars:[{"name":"Miller"}] |
 | **re-use** |
-| `def` | user-defined (parametric) expression *([[6]](#6)) for XOR)* | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
+| `def` | user-defined (parametric) expression *[[6]](#6)* with parameter numbers | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
+|  | with parameter names | `def(either(first, second),`<br>&nbsp;&nbsp;&nbsp;`and(or($first, $second),`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`not(and($first, $second))) )` |  |
 |  | expression application | `def(either,...)`<br>&nbsp;`.pers.either( age.lt(18), driverLic )` | false |
 | **construction** |
 | `new` | creation of a new node | `new $x` |  |
-| `:` | assignment | `new $age : 99` | 99<br>vars:[{"age": 99}] |
-| `{...}` | *struct* creation *([[9]](#9))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
+| `:` | assignment *(`<lhs> : <rhs>`)* | `new $age : 99` | 99<br>vars:[{"age": 99}] |
+| `{...}` | *struct* creation *([[7]](#7), [[10]](#10))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
 | `[...]` | array creation *(...)* | `{num: [99, 100]}` | {"num": [99, 100]} |
 | **directives & functions** |
 | `::`\<directive>(`(...)`)? | directive | `pers{::complete}` | |
@@ -203,7 +211,7 @@ pers.assert(
 )
 ```
 
-evaluates to `false` and yields the following violation message in constraints mode [[7]](#7) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
+evaluates to `false` and yields the following violation message in constraints mode [[8]](#8) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
 
 ```
 {
@@ -326,9 +334,9 @@ weak dependencies
 # Construction & Transformation
 
 ## Construction 
-[[8]](#8)
+[[9]](#9)
 
-The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[9]](#9)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
+The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[10]](#10)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
 
 ```java
 new $x : {
@@ -380,12 +388,12 @@ Because sequences naturally correspond to arrays in json context, one can easily
 ```java
 new $y : {
     "favorites": [ 
-        favs.*. {"top": &, "fav" : self}
+        favs.*. { "top": &, "fav" : self }
     ]
 }
 ```
 
-iterates over `favs` and constructs the *struct* items with the input array item itself (`self` or `_`) and its selector (`&` or `selector`). Note the overloading of `{}` [[9]](#9)).
+iterates over `favs` and constructs the *struct* items with the input array item itself (`self` or `_`) and its selector (`&` or `selector`).
 
 
 Result:
@@ -425,11 +433,11 @@ union(
 
 # Modification
 
-Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[10]](#10).
+Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[11]](#11).
 
 Modifications are assignment expressions over the input structure where the properties and subscripts (*selectors*) within the *lhs* (*left hand side*) of the assignment are created on demand if they do not exist. The *rhs* (*right hand side*) can be arbitrary expressions. Let the input structure be the running example.
 
-For instance, only modification (no extension) is done with the following sub-expression [[9]](#9) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
+For instance, only modification (no extension) is done with the following sub-expression [[10]](#10) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
 
 ```java
 _{::modifiable, pers.age : 18, favs[0]: "tarantino"}
@@ -470,7 +478,9 @@ The effect is nearly the same as above except that now there are two different p
 
 # Playground
 
-Download https://github.com/a-f-m/japath3/raw/main/japath3-playground.zip and unzip to directory (called ***D*** in the following). Go to directory ***D***.
+<!-- https://github.com/a-f-m/japath3/raw/main/japath3-playground.zip -->
+Download `https://github.com/a-f-m/japath3/raw/main/japath3-playground.zip`
+and unzip to directory (called ***D*** in the following). Go to directory ***D***.
  
  ```
  java -Dfile.encoding=UTF-8 -cp japath3-playground.jar service.PlayMainApath
@@ -523,6 +533,128 @@ Remark: if `"type":"xml"` is set then the value of property `_body` have to be a
 
 
 **to be cont.**
+
+# Programmatic Usage
+
+All examples above can be tried out in the playground. To use it in a project, one way is to call the service (see above) via http. But if your host language is java, it is preferred to use apath in a programmatic way. In the following we reuse the examples introduced so far embedded in java code. Again, we use our running example.
+
+## Wrapping Up
+
+Let
+```json
+{
+    "pers": {
+        "name": "Miller",
+        "age": 17,
+        "#post-code": 12205,
+        "driverLic": true
+    },
+    "favs": ["coen-brothers", "dylan"]
+}
+```
+be the json string assigned to a java string variable `jo`. Wrapping up `jo` is done with
+
+```java
+Node node = WJsonOrg.w_(jo);
+```
+Here we use the wrapper for `org.json.*`.
+
+## Evaluation
+
+### Single Selection
+
+Selecting a single node resp. its value is done with 
+```java
+PathExpr expr = Language.e_("pers.name");
+
+Node u = Japath.select(node, expr);
+String v = u.val();
+
+System.out.println(u);
+System.out.println(v);
+```
+where `node` is the wrapped up json above. The first line builds an internal apath expression. The second line evaluates this expression over `node` and retrieves a single node whose string value is accessed in the third line. The output will be
+```
+`name`->Miller
+Miller
+```
+
+To be more non-verbose the above could be written as 
+
+```java
+String v = select( w_(jo), e_("pers.name") ).val();
+```
+making use of java `import static ...` for the corresponding methods. We selected a single primitive value so far. Retrieving a json (sub-) object is performed with
+
+```java
+Node person = select(w_(jo), e_("pers"));
+Node name = select(person, e_("name"));
+
+System.out.println(name.val().toString());
+
+JSONObject joPerson = person.val();
+
+System.out.println(joPerson);
+```
+
+yielding output
+
+```
+Miller
+{"name":"Miller","age":17,"#post-code":12205,"driverLic":true}
+```
+
+The first line in the java snippet selects the non-primitive `person` node which in turn is used as the input node for the `name` selection in the second line. The fourth line retrieves the underlying de-wrapped json object. As we see in this example every node contains the wrapped json object.
+
+Rem.: The local wrapping-up during evaluation is performed *on demand* to save execution time.
+
+### Multiple Selection
+
+The `select` method is only used for single selection. To retrieve multiple solutions the method `walki` has to be used.
+
+```java
+Iterable<Node> nodes = Japath.walki( w_(jo), e_("union( pers.*, favs.* )") );
+
+for (Node x : nodes) System.out.println(x.val().toString());
+```
+that yields output
+```
+Miller
+17
+12205
+true
+coen-brothers
+dylan
+```
+
+apath offers the stream variant `walks` for making use of java stream methods. E.g., the snippet
+```java
+walks( w_(jo), e_("union( pers.*, favs.* )") ) //
+    .filter(x -> {
+      return x.val().toString().matches(".*(ill|bro).*");
+    })
+    .forEach(x -> System.out.println(x.val().toString()));
+```
+yields output
+
+```
+Miller
+coen-brothers
+```
+
+Of coarse, this example can be realized with apath expressions itself, e.g.
+```java
+walki( w_(jo), e_( "union( pers.*, favs.* ) ? (match('.*(ill|bro).*') ) ") ) //
+
+    .forEach(x -> System.out.println(x.val().toString()));
+```
+yields the same output.
+
+Rem.: For more complex multi-line apath expressions it is recommended to use a separate file. Then the method `Language.e_(s)` will be called after reading the file content to `s`. Another way in java16 is to use multi-line strings with `"""`. To handle expressions in a clean manner so-called *modules* are introduced below.
+
+## Modules
+
+`<tbd>`
 
 # Appendix
 
@@ -672,17 +804,20 @@ Attention! does not denote the evaluation order, e. g. after filter-apply; mostl
 Attention in case of non-property selectors of the *context node*.
 
 ### [6]
-Recursion is not allowed. Simply, an error "`user-defined expression '<func>' not found`" is thrown. Note that parameters within the definition are substituted by the parameter expressions of the call before evaluation.
+Note that parameters within the definition are substituted by the parameter expressions of the call before evaluation. Parameter numbers (`#i`) are recommended for short expressions where the meaning of the parameter is obvious. Both ways are justified and can be used together. For instance, if the context fully determines the parameter semantics like in `{name: #0, age: #1, driverLicense: #2, ...}` then it would be verbose to write `{name: $name, age: $age, driverLicense: $driverLicense, ...}`. But if expressions change often, e.g. by introducing another parameter, renumbering is error prone and named parameters should be used.
 
-### [7] 
+### [7]
+If the evaluation of the `rhs` expression has no result then nothing is constructed. E.g., if the input is `{a: 1}` and the construction is `{x: a, y: b}` then the result is `{x: 1}`.
+
+### [8] 
 In constraint mode one can use keyword `assert` instead of `and`. Semantics are equivalent, apart from annotation handling for violation text output. 
 
-### [8]
+### [9]
 For now construction/transformation is not supported for xml/html.
 
-### [9]
+### [10]
 Attention: {...} is overloaded with *sub-expressions* (grammatically comparable with overloading of `{...}` in java for array initialization and blocks). A *sub-expressions* follows a step immediately whereas a *struct* is itself a step (see [grammar](grammar-1)).
 
-### [10]
+### [11]
 It has to be done carefully, because of the side effects the results depend on evaluation order. Semantically, a modifiable node is equivalent to a created one (see section construction).
 
