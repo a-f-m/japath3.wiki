@@ -15,6 +15,7 @@
   - [Completeness](#completeness)
 - [Construction \& Transformation](#construction--transformation)
   - [Construction](#construction)
+    - [Flatten](#flatten)
   - [Transformation](#transformation)
   - [Sequence Transformation](#sequence-transformation)
 - [Modification](#modification)
@@ -43,6 +44,7 @@
     - [\[10\]](#10)
     - [\[11\]](#11)
     - [\[12\]](#12)
+    - [\[13\]](#13)
 
 ---
 
@@ -131,10 +133,10 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | **access** |
 | `.` | property selection *(selectors)* | `pers.name` | "Miller" |
 | `` `...` `` | ... with non-identifier chars | ``pers.`#post-code` `` | 12205 |
-| | ... with regex | ``pers.`a.*` `` | 17 |
+| `regex('...')` | ... with regex | `pers.regex('.*a.*')` | "Miller", 17 |
 | `[i]` | subscript | `favs[1]` | "dylan" |
 | `*` | array items | `favs.*` | "coen-brothers", "dylan" |
-|  | properties *(short form of `` `.*` `` )* | `pers.*` |    true, 12205, "Miller", 17 |
+|  | properties | `pers.*` |    true, 12205, "Miller", 17 |
 | **reflective** |
 | `&` (or `selector`) | property names | `pers.*.&` | "driver Lic", "#post-code", "name", "age" |
 | `_` (or `self` ) | current node | `pers.name._` | "Miller" |
@@ -153,7 +155,7 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | **control** |
 | `?` | filter operator | `pers?( age.eq(17) ).name` | "Miller" |
 | `cond` | conditional | `pers.cond( driverLic, age, name )` | 17 |
-| `opt` | optional *(e.g. `weight` property not required [[3]](#3))* | `pers?( opt(weight).lt(90) ).age` | 17 |
+| `opt` | optional *(e.g. `weight` property not required [[4]](#4))* | `pers?( opt(weight).lt(90) ).age` | 17 |
 
 
 
@@ -166,7 +168,7 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | `match` | regex match on values | `favs.*?( match('.*dy.*') )` | "dylan" |
 | | regex (first) group selection on values | `pers.name.match('M(.*)er').eq('ill')` | true |
 | **access** |
-| `[#i]` | sequence subscript *(node order `i` within the parent [[4]](#4))* | `favs.*[#1]` | "dylan" |
+| `[#i]` | sequence subscript *(node order `i` within the parent [[5]](#5))* | `favs.*[#1]` | "dylan" |
 | `[#i..j]` | slice | `favs.*[#0..1]` | "coen-brothers", "dylan" |
 | `[#i..]` | open slice | `favs.*[#1..]` | "dylan" |
 | **boolean operator** |
@@ -175,19 +177,19 @@ According to the usual step-based semantics (e. g. *xpath*) an *apath* expressio
 | `every` | universal quantification | `favs.every( *, type(String) )` | true |
 | `some` | existential quantification | `favs.some( *, eq('dylan') )` | true |
 | **variables** |
-| \<step>`$`\<id> | variable binding *(`$_` stands for the selector [[5]](#5) as the variable name)* | `pers.and( name $_, age $a )` | vars:[{"name":"Miller"},{"a":17}] |
+| \<step>`$`\<id> | variable binding *(`$_` stands for the selector [[6]](#6) as the variable name)* | `pers.and( name $_, age $a )` | vars:[{"name":"Miller"},{"a":17}] |
 | `$`\<id> | variable access *(...eq($x)...)* | `pers.name$x.eq($x)` | true |
 | | variable access 1 *(`$` w/o id stands for the root of input structure)* | `pers.union(name, $.favs[1])` | "Miller", "dylan" |
 | **control** |
-| `{...}` | sub-expression ([[11]](#11), cf. struct creation below) | `_{ pers.name $_ }.favs[1]` | "dylan"<br>vars:[{"name":"Miller"}] |
+| `{...}` | sub-expression ([[12]](#12), cf. struct creation below) | `_{ pers.name $_ }.favs[1]` | "dylan"<br>vars:[{"name":"Miller"}] |
 | **re-use** |
-| `def` | user-defined (parametric) expression *[[6]](#6), [[7]](#7)* with parameter numbers | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
+| `def` | user-defined (parametric) expression *[[7]](#7), [[8]](#8)* with parameter numbers | `def(either, and(or(#0, #1), not(and(#0, #1))) )` |  |
 |  | with parameter names | `def(either(first, second),`<br>&nbsp;&nbsp;&nbsp;`and(or($first, $second),`<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;`not(and($first, $second))) )` |  |
 |  | expression application | `def(either,...)`<br>&nbsp;`.pers.either( age.lt(18), driverLic )` | false |
 | **construction** |
 | `new` | creation of a new node | `new $x` |  |
 | `:` | assignment *(`<lhs> : <rhs>`)* | `new $age : 99` | 99<br>vars:[{"age": 99}] |
-| `{...}` | *struct* creation *([[8]](#8), [[11]](#11))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
+| `{...}` | *struct* creation *([[9]](#9), [[12]](#12))* | `new $x : {age: 99}` | {"age": 99}<br>vars: [{"x": {"age": 99}}] |
 | `[...]` | array creation *(...)* | `{num: [99, 100]}` | {"num": [99, 100]} |
 | **directives & functions** |
 | `::`\<directive>(`(...)`)? | directive | `pers{::complete}` | |
@@ -226,7 +228,7 @@ pers.assert(
 )
 ```
 
-evaluates to `false` and yields the following violation message in constraints mode [[9]](#9) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
+evaluates to `false` and yields the following violation message in constraints mode [[10]](#10) (for constraints mode see help in section *Service* below: `curl --location --request POST http://localhost:8082/apath/help` ):
 
 ```json
 // Constraints violated. Possible corrections ('← ...') below
@@ -387,9 +389,9 @@ weak dependencies
 # Construction & Transformation
 
 ## Construction 
-[[10]](#10)
+[[11]](#11)
 
-The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[11]](#11)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
+The basis for transformations are features for constructing new structures. Construction is a combination of creation, *struct-expressions* (`{...}` [[12]](#12)), and *assignments*. Creation is a step with keyword `new` (usually followed by a variable binding) and assignments are paths suffixed with `: expr`. In order to enabling reuse of json structures we adopt the json syntax - in fact, json syntax is a subset of *apath* syntax. The following example binds a new structure to variable *x*.
 
 ```java
 new $x : {
@@ -410,6 +412,52 @@ new $x : {
 }
 ```
 
+### Flatten
+
+Often used in database context, when flat structures are preferred, the following example builds the flat name property with the running example as input
+
+```java
+_{new $name} // var for the name
+// the following structure is returned
+.{
+    // the property name is build with the selector path
+    asProperty( $name.selectorPath() )
+      : 
+        // name is bound
+        pers.name $name 
+}
+```
+
+and the result `{"pers.name": "Miller"}`. To generally flatten a structure, the expression
+
+```java
+_{new $flat} // var for the result
+._{
+    // iterate all leafs
+    **?(isLeaf()) $leaf
+    // bind the selector path (*)
+    .selectorPath() $path
+    // extent $flat with the flat property name 
+    ._{$flat.asProperty($path): $leaf}
+}
+// return the flat structure
+.$flat
+```
+
+can be used and has the result
+
+```json
+{
+   "pers.name": "Miller",
+   "pers.age": 17,
+   "pers.#post-code": 12205,
+   "pers.driverLic": true,
+   "favs.0": "coen-brothers",
+   "favs.1": "dylan"
+}
+```
+
+To restrict the flattening to properties name and age, one can use the expression `.selectorPath()?(match('.*\.age|.*\.name')) $path` instead of part (*) above.
 
 ## Transformation
 
@@ -486,11 +534,11 @@ union(
 
 # Modification
 
-Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But in some cases, e.g. for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[12]](#12).
+Orienting towards the declarative, functional character of languages, especially *xpath*, modification of input structures as a side effect is not prioritized. One should prefer creating new structures. But in some cases, e.g. for efficiency reasons, modification can be performed also. To avoid unintended modification the directive `::modifiable` must be used to explicitly mark the input structure root as modifiable [[13]](#13).
 
 Modifications are assignment expressions over the input structure where the properties and subscripts (*selectors*) within the *lhs* (*left hand side*) of the assignment are created on demand if they do not exist. The *rhs* (*right hand side*) can be arbitrary expressions. Let the input structure be the running example.
 
-For instance, only modification (no extension) is done with the following sub-expression [[11]](#11) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
+For instance, only modification (no extension) is done with the following sub-expression [[12]](#12) (note that `_` is a syntactic short form for `self`, in this case the input structure itself)
 
 ```java
 _{::modifiable, pers.age : 18, favs[0]: "tarantino"}
@@ -861,34 +909,36 @@ Using it as a service (see corresponding section) can be seen as a fully program
 <!-- Detailed error handling should follow.  -->
 For now basic parser functionality is supported. For instance, the expression `a.type('hi')` yields the error message *"user-defined expression 'type' not found"* because the string parameter `'hi'` does not match a predefined type keyword and the parser proceeds to the grammar rule for user defined-expressions.  Future versions will provide exhausted analyses & validation.
 
-
-### [3] 
-If selection does not succeed, steps behind are not evaluated. In context of boolean evaluation it yields *true*.
+### [3]
+Attention! if you want to match 
 
 ### [4] 
+If selection does not succeed, steps behind are not evaluated. In context of boolean evaluation it yields *true*.
+
+### [5] 
 Attention! does not denote the evaluation order, e. g. after filter-apply; mostly used for xml/html where no first-class array exists, or in json context directly after `*`.
 
-### [5]
+### [6]
 Attention in case of non-property selectors of the *context node*.
 
-### [6]
+### [7]
 Note that parameters within the definition are substituted by the parameter expressions of the call before evaluation. Parameter numbers (`#i`) are recommended for short expressions if the meaning of the parameter is obvious. Both ways are justified.
 
-### [7]
+### [8]
 If expressions change often, e.g. by introducing another parameter, renumbering is error prone and named parameters should be used. Internally, def's with named parameter lists `def( f(... pi ...), ... $pi ... )` are transformed to `def( f, ... #i ... )`.
 
-### [8]
+### [9]
 If the evaluation of the `rhs` expression has no result then nothing is constructed. E.g., if the input is `{a: 1}` and the construction is `{x: a, y: b}` then the result is `{x: 1}`.
 
-### [9] 
+### [10] 
 In constraint mode one can use keyword `assert` instead of `and`. Semantics are equivalent, apart from annotation handling for violation text output. 
 
-### [10]
+### [11]
 For now construction/transformation is not supported for xml/html.
 
-### [11]
+### [12]
 Attention: {...} is overloaded with *sub-expressions* (grammatically comparable with overloading of `{...}` in java for array initialization as well as blocks). A *sub-expressions* follows a step immediately whereas a *struct* is itself a step (see [grammar](grammar-1)).
 
-### [12]
+### [13]
 It has to be done carefully, because of the side effects the results depend on evaluation order. Semantically, a modifiable node is equivalent to a created one (see section construction).
 
